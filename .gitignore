@@ -1,0 +1,8 @@
+# Built by training/prepare_data.sh (the Atlas download) and PlatformIO.
+training/data/
+firmware/.pio/
+__pycache__/
+*.pt
+/draw
+/sprites.png
+/hf-upload/
