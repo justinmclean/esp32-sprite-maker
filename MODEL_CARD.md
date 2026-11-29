@@ -59,8 +59,8 @@ palettes other than 16 x 16 and 32 colours.
 
 ## Bias, Risks, and Limitations
 
-- Some characters are much more recognisable than others (see Evaluation): goblins,
-  zombies, wizards and aliens are the weakest, and look-alike pairs (wizard and witch,
+- Some characters are much more recognisable than others (see Evaluation): goblins and
+  zombies are the weakest, and look-alike pairs (wizard and witch,
   pirate and ninja) get mixed up.
 - Sprites are sampled, so quality varies from one to the next.
 - The training sprites are themselves AI-generated, and their captions were not reviewed
