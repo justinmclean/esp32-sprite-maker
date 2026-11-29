@@ -52,6 +52,7 @@ def main():
     ap.add_argument("--top-k", type=int, default=0)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--max-gb", type=float, default=3.0)
+    ap.add_argument("--hide", nargs="*", default=["monster"], help="characters to leave out (as the picker does)")
     args = ap.parse_args()
 
     torch.manual_seed(args.seed)
@@ -65,6 +66,8 @@ def main():
 
     strips = []
     for name, tid in lay["characters"].items():
+        if name in args.hide:
+            continue
         first = torch.full((args.n, 1), tid, dtype=torch.long)
         px = draw(model, first, 256, args.temperature, args.top_k, args.max_gb, allowed).numpy()
         strips.append(render(px, pal.copy()))

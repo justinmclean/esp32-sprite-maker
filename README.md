@@ -7,7 +7,7 @@ sprite nobody has drawn before appear in about 18 seconds.
 ![Sprites drawn by the model](docs/sprites.png)
 
 *Rows: knight, wizard, witch, robot, slime, ghost, dragon, skeleton, zombie, goblin,
-pirate, ninja, alien, cat, frog, monster.*
+pirate, ninja, alien, cat, frog.*
 
 | Pick a character | Drawn on the device |
 |---|---|
@@ -50,38 +50,50 @@ Then train with `ESP32AI_INIT=runs/start.pt` (see [Train it yourself](#train-it-
   (1.4 million 16 x 16 sprites, CC0):
   1. all 1.4 million sprites, so it learns what makes pixel art look right: outlines,
      shading, solid shapes;
-  2. a short fine-tune on the 36,000 character sprites, so each character token means its
+  2. a short fine-tune on the character sprites, so each character token means its
      character. Without it, a "skeleton" came out as a skeleton about 3 times in 8.
+- **Cleaned and balanced character sprites:** the atlas's character labels come from
+  AI-written captions, and some are wrong (a "goblin" that is a knight in green). A small
+  classifier scores each character sprite, out of fold (never on a sprite it trained on),
+  and the fifth it can't tell are their character are left out of the fine-tune
+  (`training/filter_sprites.py`). The rest are balanced so rare characters (ghosts,
+  skeletons) are seen enough: that lifted the average score below from 54% to 67%.
+- **15 characters on the picker.** The model also knows "monster", but it is too vague
+  (it was what the other characters were most often mistaken for), so the picker leaves
+  it out (`HIDDEN` in `training/make_sprites_h.py`).
 - **A fixed 32-colour palette**, fitted to the sprites' colours (`training/palette32.npy`).
 
 ### How good is it?
 
-Checked on 2,000 sprites drawn by `host/draw.c` (the device model and arithmetic), with `training/eval_sprites.py`:
+Checked on 1,875 sprites (125 of each character) drawn by `host/draw.c` (the device model and arithmetic), with `training/eval_sprites.py`:
 
-- **Copies of training sprites:** none. Not one of 2,000 sprites is an exact or near copy (13 pixels or fewer different) of a training sprite of the same character; the closest typically differs by about 110 of 256 pixels.
-- **Does each character look like itself?** Scored by a small classifier trained on the
-  real sprites (87% on held-out real sprites, the ceiling for these scores):
+- **Copies of training sprites:** none. Not one of 1,875 sprites is an exact or near copy (13 pixels or fewer different) of a training sprite of the same character; the closest typically differs by about 115 of 256 pixels.
+- **Does each character look like itself?** Scored by a small classifier trained on all the
+  real sprites, unfiltered (87% on held-out real sprites, the ceiling for these scores). It
+  is the same kind of classifier as the filter, so the gain over the unfiltered model
+  (shown before the arrow) flatters the filter a little; the sprites look better by eye too.
 
 | Character | Looks like itself | Most often mistaken for |
 |---|---|---|
-| slime | 96% | monster |
-| cat | 82% | monster |
-| knight | 68% | monster |
-| skeleton | 65% | knight |
-| dragon | 62% | monster |
-| robot | 58% | knight |
-| ghost | 57% | slime |
-| frog | 54% | monster |
-| ninja | 51% | pirate |
-| monster | 51% | slime |
-| witch | 50% | wizard |
-| pirate | 50% | ninja |
-| alien | 36% | monster |
-| wizard | 35% | witch |
-| zombie | 28% | monster |
-| goblin | 19% | knight |
+| skeleton | 65% → 92% | knight |
+| slime | 96% → 92% | cat |
+| cat | 82% → 88% | slime |
+| ghost | 57% → 81% | slime |
+| witch | 50% → 73% | wizard |
+| ninja | 51% → 66% | pirate |
+| pirate | 50% → 66% | knight |
+| wizard | 35% → 64% | monster |
+| knight | 68% → 62% | monster |
+| dragon | 62% → 61% | knight |
+| frog | 54% → 60% | slime |
+| robot | 58% → 56% | knight |
+| alien | 36% → 54% | slime |
+| zombie | 28% → 44% | alien |
+| goblin | 19% → 38% | knight |
+| **average** | **54% → 67%** | |
 
-Some mix-ups are between characters that look alike (wizard and witch, pirate and ninja). Goblins, zombies, wizards and aliens are the weakest.
+Some mix-ups are between characters that look alike (wizard and witch, pirate and ninja).
+Goblins and zombies are still the weakest: expect some misses.
 
 ## Run it
 
@@ -99,7 +111,7 @@ cc -O2 -o draw host/draw.c -lm
 ./draw
 ```
 
-That draws 8 sprites of every character to `sprites.png`: 128 sprites took about 4 seconds
+That draws 8 sprites of every character to `sprites.png`: 120 sprites took about 4 seconds
 on an M3 MacBook, and will take longer on older or slower computers.
 `./draw knight -n 12 -t 0.8 -s 7 -o knights.png` draws 12 knights at temperature 0.8 with
 seed 7.

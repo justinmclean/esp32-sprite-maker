@@ -29,7 +29,8 @@ pixel at a time, on an ESP32-S3 microcontroller (M5Stack CoreS3), with nothing o
 
 The model writes a sprite as a sequence of tokens: a character token (knight, wizard,
 witch, robot, slime, ghost, dragon, skeleton, zombie, goblin, pirate, ninja, alien, cat,
-frog, monster), then 256 pixels row by row, each either transparent or one of 32 colours.
+frog, and monster, which the device's picker leaves out as too vague), then 256 pixels row
+by row, each either transparent or one of 32 colours.
 It runs on the ESP32-S3 with 4-bit weights, drawing each pixel on screen as it is written,
 in about 18 seconds a sprite.
 
@@ -107,7 +108,11 @@ pio run -e m5stack-cores3 -t upload
 [Pixel Art Atlas](https://huggingface.co/datasets/Angais/pixel-art-atlas-1.4m)
 (1.4 million 16 x 16 sprites, CC0). Each sprite is mapped to a fixed 32-colour palette
 fitted to the sprites' colours. Character sprites are those whose subject ends in one of
-the 16 character names (36,436 sprites), used with left-right mirrored copies.
+the 16 character names (36,436 sprites), used with left-right mirrored copies. For the
+fine-tune, the fifth of them that a classifier (scoring each sprite out of fold) can't tell
+are their labelled character are left out, since the atlas's labels come from AI-written
+captions and some are wrong, and the rest are balanced so that each character's share is in
+proportion to the square root of its count (rare ones repeated).
 
 ### Training Procedure
 
@@ -115,8 +120,8 @@ Two stages:
 
 1. All 1.4 million sprites, with an "other" start token for non-characters and character
    sprites repeated 8 times (with mirrors): outlines, shading and solid shapes.
-2. A fine-tune on the character sprites only, so each character token means its
-   character.
+2. A fine-tune on the filtered, balanced character sprites only, so each character
+   token means its character.
 
 #### Training Hyperparameters
 
@@ -135,7 +140,7 @@ Two stages:
 
 ### Testing Data, Factors & Metrics
 
-2,000 sprites, 125 per character, drawn at temperature 0.8 with the device model and
+2,000 sprites, 125 for each of the 16 character tokens, drawn at temperature 0.8 with the device model and
 arithmetic (`host/draw.c`), measured two ways:
 
 - **Memorisation:** the closest training sprite of the same character, in pixels
@@ -147,28 +152,30 @@ arithmetic (`host/draw.c`), measured two ways:
 ### Results
 
 **Memorisation:** none. No generated sprite is an exact or near copy (13 pixels or fewer
-different) of a training sprite; the closest typically differs by about 110 of 256 pixels.
+different) of a training sprite; the closest typically differs by about 115 of 256 pixels.
 
-**Consistency:**
+**Consistency** (the score before the arrow is the model fine-tuned on the unfiltered
+sprites; the classifier is the same kind as the filter, so the gain flatters it a little):
 
 | Character | Looks like itself | Most often mistaken for |
 |---|---|---|
-| slime | 96% | monster |
-| cat | 82% | monster |
-| knight | 68% | monster |
-| skeleton | 65% | knight |
-| dragon | 62% | monster |
-| robot | 58% | knight |
-| ghost | 57% | slime |
-| frog | 54% | monster |
-| ninja | 51% | pirate |
-| monster | 51% | slime |
-| witch | 50% | wizard |
-| pirate | 50% | ninja |
-| alien | 36% | monster |
-| wizard | 35% | witch |
-| zombie | 28% | monster |
-| goblin | 19% | knight |
+| skeleton | 65% → 92% | knight |
+| slime | 96% → 92% | cat |
+| cat | 82% → 88% | slime |
+| ghost | 57% → 81% | slime |
+| witch | 50% → 73% | wizard |
+| ninja | 51% → 66% | pirate |
+| pirate | 50% → 66% | knight |
+| wizard | 35% → 64% | monster |
+| knight | 68% → 62% | monster |
+| dragon | 62% → 61% | knight |
+| frog | 54% → 60% | slime |
+| robot | 58% → 56% | knight |
+| alien | 36% → 54% | slime |
+| zombie | 28% → 44% | alien |
+| goblin | 19% → 38% | knight |
+| monster (not on the picker) | 51% → 40% | slime |
+| **average of the 15 on the picker** | **54% → 67%** | |
 
 ## Technical Specifications
 

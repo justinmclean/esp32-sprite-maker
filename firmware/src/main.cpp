@@ -125,9 +125,9 @@ static void drawButton(int x, int y, int w, int h, const char *label, uint16_t f
   M5.Display.drawString(label, x + w / 2, y + h / 2);
 }
 
-// ---- character picker: 4 x 4 -----------------------------------------------------
+// ---- character picker: 4 columns, as many rows as the characters need -------------
 static void cellRect(int i, int &x, int &y, int &w, int &h) {
-  const int pad = 5, cols = 4, rows = 4;
+  const int pad = 5, cols = 4, rows = (N_CHARS + cols - 1) / cols;
   w = (screenW - pad * (cols + 1)) / cols;
   h = (screenH - BAR_H - pad * (rows + 1)) / rows;
   x = pad + (i % cols) * (w + pad);

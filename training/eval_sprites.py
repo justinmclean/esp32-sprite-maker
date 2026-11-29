@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sample_sprites as ss  # noqa: E402
 from model import Config, TinyLM  # noqa: E402
 
-PER_CHAR = 125          # 16 characters x 125 = 2,000 generated sprites
+PER_CHAR = 125          # sprites per character when generate() is used
 NEAR = 13               # "near copy": at most 13 of 256 pixels different (5%)
 
 
@@ -71,12 +71,15 @@ def main():
     print(f"training sprites: {len(px):,} (with mirrored copies)")
 
     gen = read_generated(gen_path, names)
+    gen = {n: g for n, g in gen.items() if len(g)}   # characters draw.c leaves out (monster)
     print(f"generated sprites: {sum(len(g) for g in gen.values()):,} from {gen_path}")
 
     # 1. Copies of training sprites, compared within the same character.
     print("\n== memorisation (closest training sprite of the same character)")
     total_exact = total_near = 0
     for ci, name in enumerate(names):
+        if name not in gen:
+            continue
         train = px[label == ci]
         g = gen[name]
         best = np.full(len(g), 256)
@@ -111,6 +114,8 @@ def main():
         acc = (clf(vx).argmax(1).numpy() == vy).mean()
         print(f"  classifier accuracy on held-out real sprites: {acc:.0%} (the ceiling for the scores below)")
         for ci, name in enumerate(names):
+            if name not in gen:
+                continue
             pred = clf(torch.from_numpy(gen[name])).argmax(1).numpy()
             share = (pred == ci).mean()
             top = np.bincount(pred, minlength=len(names))
