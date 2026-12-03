@@ -3,7 +3,8 @@
 #   1. All 1.4M sprites, 12,000 steps: outlines, shading, solid shapes (about 35 min on an M3)
 #   2. The character sprites only, filtered and balanced, 1,500 steps from stage 1: what each
 #      character looks like
-# Needs esp32-ai with esp32-ai.patch applied, and the data from prepare_data.sh.
+# Needs justinmclean/esp32-ai (or slvDev's esp32-ai with esp32-ai.patch applied), and the
+# data from prepare_data.sh.
 set -e
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ESP32AI=${ESP32AI:-$HOME/esp32-ai}
