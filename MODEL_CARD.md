@@ -32,13 +32,14 @@ witch, robot, slime, ghost, dragon, skeleton, zombie, goblin, pirate, ninja, ali
 frog, and monster, which the device's picker leaves out as too vague), then 256 pixels row
 by row, each either transparent or one of 32 colours.
 It runs on the ESP32-S3 with 4-bit weights, drawing each pixel on screen as it is written,
-in about 18 seconds a sprite.
+in about 7 seconds a sprite.
 
 - **Developed by:** Justin McLean
 - **Model type:** decoder-only transformer with per-layer embeddings, autoregressive over
   pixel tokens
 - **License:** CC BY-NC 4.0
-- **Inference code:** [slvDev/esp32-ai](https://github.com/slvDev/esp32-ai) (MIT)
+- **Inference code:** [justinmclean/esp32-ai](https://github.com/justinmclean/esp32-ai), a fork of
+  [slvDev/esp32-ai](https://github.com/slvDev/esp32-ai) (MIT)
 
 ### Model Sources
 
@@ -134,7 +135,7 @@ Two stages:
 
 - 716,832 parameters (698,400 in the transformer core); 0.38 MB on the device at 4 bits
 - About 40 minutes of training on an Apple M3 MacBook (stage 1 about 35 minutes)
-- About 18 seconds a sprite on an ESP32-S3 at 240 MHz (13.9 pixels a second)
+- About 7 seconds a sprite on an ESP32-S3 at 240 MHz (36 pixels a second)
 
 ## Evaluation
 

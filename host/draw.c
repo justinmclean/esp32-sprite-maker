@@ -14,6 +14,7 @@
 #include <time.h>
 
 #define LLM_INT8_ACT 1
+#define LLM_KV_QUANT 1   // the device's attention cache: 8-bit keys, 16-bit values
 #include "../firmware/src/llm.h"
 #include "../firmware/src/sprites.h"
 
@@ -121,7 +122,7 @@ int main(int argc, char **argv) {
   s.g1 = malloc(F * 4); s.g2 = malloc((P > F ? P : F) * 4); s.ple = malloc(L * P * 4);
   s.tmpP = malloc(L * P * 4); s.trow = malloc(L * P * 4); s.scores = malloc(S * 4);
   s.logits = malloc(m.out_vocab * 4);
-  s.kcache = malloc((size_t)L * S * D * 4); s.vcache = malloc((size_t)L * S * D * 4);
+  llm_kv_quant_bind(&m, &s, malloc(llm_kv_quant_bytes(&m)), NULL, NULL);
 
   int chars[N_CHARS], rows = 0;
   for (int i = 0; i < N_CHARS; i++)

@@ -2,7 +2,7 @@
 
 A small model on an ESP32-S3 that draws new 16 x 16 pixel-art game characters, one
 pixel at a time, on the M5Stack CoreS3. Pick a knight, a slime or a ghost, and watch a
-sprite nobody has drawn before appear in about 18 seconds.
+sprite nobody has drawn before appear in about 7 seconds.
 
 ![Sprites drawn by the model](docs/sprites.png)
 
@@ -24,8 +24,11 @@ The same files, with a model card, are on Hugging Face:
 [jmclean/esp32-sprite-maker](https://huggingface.co/jmclean/esp32-sprite-maker).
 
 `model.bin` is the device format: 4-bit weights in the layout from
-[slvDev/esp32-ai](https://github.com/slvDev/esp32-ai), which its inference code
-(`firmware/src/llm.h`) and `host/draw.c` both read.
+[slvDev/esp32-ai](https://github.com/slvDev/esp32-ai), which the device and `host/draw.c`
+both read. The inference code in `firmware/src` (`llm.h`, `llm_s3.h` and `llm_s3_dot.S`) is
+from [justinmclean/esp32-ai](https://github.com/justinmclean/esp32-ai) at commit
+`074f6bd`, which adds the ESP32-S3's vector instructions, a quantised attention cache and
+the second core: a sprite took 18.4 seconds and now takes 7.1.
 
 To fine-tune it further (new characters, say), start from the full-precision weights in
 **`weights/sprite-maker.safetensors`** (2.9 MB). They are safetensors rather than a
@@ -45,7 +48,8 @@ Then train with `ESP32AI_INIT=runs/start.pt` (see [Train it yourself](#train-it-
   language model writing words, and the device draws each pixel as it is written.
 - **The model** is a 717,000-parameter transformer (0.38 MB at 4 bits a weight) in the
   per-layer-embedding layout from [slvDev/esp32-ai](https://github.com/slvDev/esp32-ai),
-  whose inference code runs it on the ESP32-S3.
+  run on the ESP32-S3 by the inference code from
+  [justinmclean/esp32-ai](https://github.com/justinmclean/esp32-ai), a fork of it.
 - **Trained in two stages** on the [Pixel Art Atlas](https://huggingface.co/datasets/Angais/pixel-art-atlas-1.4m)
   (1.4 million 16 x 16 sprites, CC0):
   1. all 1.4 million sprites, so it learns what makes pixel art look right: outlines,
@@ -138,7 +142,7 @@ The model goes into flash at 0x790000, 6 MB into the `model` partition in
 The `esp32s3-headless` build is for ESP32-S3 boards with 8 MB of flash and PSRAM, such as
 an ESP32-S3-DevKitC-1 N8R8 (for quad PSRAM boards, set `memory_type` to `qio_qspi` in
 `platformio.ini`). PSRAM holds the model's working memory: the attention cache alone is
-1.3 MB, more than the chip's internal RAM.
+0.5 MB, more than the chip's internal RAM.
 
 ```bash
 pio run -e esp32s3-headless -t upload_model
@@ -155,7 +159,7 @@ Then type a character name over serial, or let `tools/serial_sprites.py` (needs
 python3 tools/serial_sprites.py /dev/ttyUSB0 out.png knight ghost frog
 ```
 
-About 19 seconds a sprite on a CoreS3 running this build; other ESP32-S3 boards at 240 MHz
+About 7 seconds a sprite on a CoreS3 running this build; other ESP32-S3 boards at 240 MHz
 should be similar, but PSRAM speed varies between boards.
 
 ## Train it yourself
@@ -188,8 +192,10 @@ should be similar, but PSRAM speed varies between boards.
 
 ## Licences and credits
 
-- **Code:** MIT (`LICENSE`). `firmware/src/llm.h` is from
-  [slvDev/esp32-ai](https://github.com/slvDev/esp32-ai), MIT (`LICENSE-esp32-ai`).
+- **Code:** MIT (`LICENSE`). `firmware/src/llm.h`, `llm_s3.h` and `llm_s3_dot.S` are from
+  [justinmclean/esp32-ai](https://github.com/justinmclean/esp32-ai), a fork of
+  [slvDev/esp32-ai](https://github.com/slvDev/esp32-ai), MIT (`LICENSE-esp32-ai`), with
+  vector kernels from [msb-msb/esp32-ai](https://github.com/msb-msb/esp32-ai) (MIT).
 - **Model:** CC BY-NC 4.0 (`MODEL_LICENSE`). It is trained on the Pixel Art Atlas by
   Angais, released under CC0, whose sprites were made with Krea 2; Krea claims no
   ownership of outputs, but its commercial-use terms apply to them, so the model is for

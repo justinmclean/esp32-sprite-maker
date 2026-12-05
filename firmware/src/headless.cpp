@@ -9,6 +9,7 @@
 #include "esp_random.h"
 
 #define LLM_INT8_ACT 1
+#include "llm_s3.h"     // the ESP32-S3 vector kernels; before llm.h
 #include "llm.h"
 #include "sprites.h"
 
@@ -42,13 +43,16 @@ static bool load() {
   s.att = (float *)ps(D * 4); s.g1 = (float *)ps(F * 4); s.g2 = (float *)ps((P > F ? P : F) * 4);
   s.ple = (float *)ps(L * P * 4); s.tmpP = (float *)ps(L * P * 4); s.trow = (float *)ps(L * P * 4);
   s.scores = (float *)ps(S * 4); s.logits = (float *)ps(model.out_vocab * 4);
-  s.kcache = (float *)ps((size_t)L * S * D * 4); s.vcache = (float *)ps((size_t)L * S * D * 4);
-  if (!s.kcache || !s.vcache) { Serial.println("not enough memory: this needs an ESP32-S3 with PSRAM"); return false; }
-  if (llm_stage_core_int8_alloc(&model, ps) != llm_core_stage_count(&model)) { Serial.println("staging failed"); return false; }
-  void *head = ps(llm_stage_int8_bytes(&model.out_head));
-  if (!head) { Serial.println("staging failed"); return false; }
-  llm_stage_int8(&model.out_head, head);
-  Serial.printf("sprite model loaded: %d layers, width %d\n", L, D);
+  // The attention cache in 8-bit keys and 16-bit values (LLM_KV_QUANT), in place of floats.
+  void *kv = ps(llm_kv_main_bytes(&model)), *keys = ps(llm_kv_key_bytes(&model));
+  void *hot = heap_caps_malloc(llm_kv_hot_bytes(&model), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+  if (!kv || !keys || !hot || !s.logits) { Serial.println("not enough memory: this needs an ESP32-S3 with PSRAM"); return false; }
+  llm_kv_quant_bind(&model, &s, kv, keys, hot);
+  // The S3's vector instructions on both cores, with weights in internal RAM down to 48 KB free.
+  size_t free_sram = heap_caps_get_free_size(MALLOC_CAP_INTERNAL), keep = 48 * 1024;
+  int n = llm_s3_init(&model, NULL, 1, free_sram > keep ? free_sram - keep : 0);
+  Serial.printf("sprite model loaded: %d layers, width %d, llm_s3_init %d, %u KB of weights in internal RAM\n",
+                L, D, n, (unsigned)(llm_s3_sram_used / 1024));
   return true;
 }
 

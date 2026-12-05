@@ -2,7 +2,8 @@
 // parameters, trained on 1.4M CC0 sprites from the Pixel Art Atlas) draws a new
 // 16 x 16 sprite of it, one pixel at a time, on the CoreS3-SE.
 //
-// The inference core (llm.h) comes from slvDev/esp32-ai (MIT). The UI is based on
+// The inference code (llm.h, llm_s3.h, llm_s3_dot.S) comes from justinmclean/esp32-ai, a
+// fork of slvDev/esp32-ai (MIT). The UI is based on
 // Recipe Maker.
 //
 // The model sits 6 MB into the "model" partition, after the recipe model, so both
@@ -15,6 +16,7 @@
 #include "esp_random.h"
 
 #define LLM_INT8_ACT 1
+#include "llm_s3.h"     // the ESP32-S3 vector kernels; before llm.h
 #include "llm.h"
 #include "sprites.h"
 
@@ -23,17 +25,14 @@ static const float TEMPERATURE = 0.8f;      // 1.0 gives speckled, broken shapes
 static const size_t MODEL_OFFSET = 0x600000; // within the partition (0x790000 in flash)
 static const int SCALE = 12;                 // 16 x 12 = 192 px sprite
 static const uint16_t BG = 0x2945;           // dark slate behind transparent pixels
+// Internal RAM left for the app after the fastest weights move there from PSRAM.
+static const size_t SRAM_RESERVE = 48 * 1024;
 
 // ---- model state -----------------------------------------------------------
 static Model model;
 static Scratch s;
-static size_t psram_used = 0;
 
-static void *ps(size_t n) {
-  void *p = heap_caps_malloc(n, MALLOC_CAP_SPIRAM);
-  if (p) psram_used += n;
-  return p;
-}
+static void *ps(size_t n) { return heap_caps_malloc(n, MALLOC_CAP_SPIRAM); }
 static void fatal(const char *msg) {
   Serial.printf("FATAL: %s\n", msg);
   M5.Display.fillScreen(TFT_BLACK);
@@ -70,8 +69,10 @@ static void alloc_scratch() {
   s.trow   = (float *)sram_or_die(L * P * 4, "trow");
   s.scores = (float *)sram_or_die(S * 4, "scores");
   s.logits = (float *)ps_or_die((size_t)model.out_vocab * 4, "logits");
-  s.kcache = (float *)ps_or_die((size_t)L * S * D * 4, "kcache");   // 4 x 257 x 96 floats each
-  s.vcache = (float *)ps_or_die((size_t)L * S * D * 4, "vcache");
+  // The attention cache in 8-bit keys and 16-bit values (LLM_KV_QUANT), in place of floats.
+  llm_kv_quant_bind(&model, &s, ps_or_die(llm_kv_main_bytes(&model), "kv cache"),
+                    ps_or_die(llm_kv_key_bytes(&model), "kv keys"),
+                    sram_or_die(llm_kv_hot_bytes(&model), "kv temporaries"));
 }
 
 static void load_model() {
@@ -88,12 +89,16 @@ static void load_model() {
     fatal("no sprite model: pio run -t upload_model");
   if (model.out_vocab != SPRITE_VOCAB) fatal("not the sprite model: pio run -t upload_model");
   alloc_scratch();
-  if (llm_stage_core_int8_alloc(&model, ps) != llm_core_stage_count(&model))
-    fatal("staging core tensors failed");
-  void *b = ps_or_die(llm_stage_int8_bytes(&model.out_head), "staged head");
-  llm_stage_int8(&model.out_head, b);
-  Serial.printf("model loaded: D=%d L=%d vocab=%d, PSRAM used %.2f MB\n",
-                model.c.dim, model.c.n_layers, model.out_vocab, psram_used / 1048576.0);
+  // The S3's vector instructions on both cores, with as many weights in internal RAM as
+  // leaves SRAM_RESERVE. If this fails, the portable code still runs, more slowly.
+  size_t free_sram = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
+  int n = llm_s3_init(&model, NULL, 1, free_sram > SRAM_RESERVE ? free_sram - SRAM_RESERVE : 0);
+  Serial.printf("model loaded: D=%d L=%d vocab=%d, PSRAM used %.2f MB, llm_s3_init %d, "
+                "%u KB of weights in internal RAM, %u KB internal RAM free\n",
+                model.c.dim, model.c.n_layers, model.out_vocab,
+                (heap_caps_get_total_size(MALLOC_CAP_SPIRAM) - heap_caps_get_free_size(MALLOC_CAP_SPIRAM)) / 1048576.0, n,
+                (unsigned)(llm_s3_sram_used / 1024),
+                (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024));
 }
 
 // ---- display basics --------------------------------------------------------
