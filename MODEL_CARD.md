@@ -117,18 +117,22 @@ proportion to the square root of its count (rare ones repeated).
 
 ### Training Procedure
 
-Two stages:
+Three stages:
 
 1. All 1.4 million sprites, with an "other" start token for non-characters and character
    sprites repeated 8 times (with mirrors): outlines, shading and solid shapes.
 2. A fine-tune on the filtered, balanced character sprites only, so each character
    token means its character.
+3. Quantisation-aware training on the same sprites: each step runs on the weights
+   rounded to 4 bits as the device holds them, and updates the full-precision ones.
+   Rounding cost the stage 2 model 0.035 in held-out loss and costs 0.009 after it.
 
 #### Training Hyperparameters
 
 - **Stage 1:** 12,000 steps, batch 32 x 257 tokens, AdamW, learning rate 1e-3 with 200
   warmup steps and cosine decay, weight decay 0.1
 - **Stage 2:** 1,500 steps from stage 1, learning rate 3e-4 with 50 warmup steps
+- **Stage 3:** 500 steps from stage 2, learning rate 1e-4 with 20 warmup steps
 - **Training regime:** fp32; each training window starts at the start of a sprite
 
 #### Speeds, Sizes, Times
@@ -153,30 +157,31 @@ arithmetic (`host/draw.c`), measured two ways:
 ### Results
 
 **Memorisation:** none. No generated sprite is an exact or near copy (13 pixels or fewer
-different) of a training sprite; the closest typically differs by about 115 of 256 pixels.
+different) of a training sprite; the closest typically differs by about 105 of 256 pixels.
 
-**Consistency** (the score before the arrow is the model fine-tuned on the unfiltered
-sprites; the classifier is the same kind as the filter, so the gain flatters it a little):
+**Consistency** (the scores are the model fine-tuned on the unfiltered sprites, on the
+filtered ones, then after quantisation-aware training; the classifier is the same kind as
+the filter, so the filter's gain flatters it a little):
 
 | Character | Looks like itself | Most often mistaken for |
 |---|---|---|
-| skeleton | 65% → 92% | knight |
-| slime | 96% → 92% | cat |
-| cat | 82% → 88% | slime |
-| ghost | 57% → 81% | slime |
-| witch | 50% → 73% | wizard |
-| ninja | 51% → 66% | pirate |
-| pirate | 50% → 66% | knight |
-| wizard | 35% → 64% | monster |
-| knight | 68% → 62% | monster |
-| dragon | 62% → 61% | knight |
-| frog | 54% → 60% | slime |
-| robot | 58% → 56% | knight |
-| alien | 36% → 54% | slime |
-| zombie | 28% → 44% | alien |
-| goblin | 19% → 38% | knight |
-| monster (not on the picker) | 51% → 40% | slime |
-| **average of the 15 on the picker** | **54% → 67%** | |
+| skeleton | 65% → 92% → 89% | knight |
+| slime | 96% → 92% → 92% | monster |
+| cat | 82% → 88% → 93% | slime |
+| ghost | 57% → 81% → 88% | slime |
+| witch | 50% → 73% → 77% | wizard |
+| ninja | 51% → 66% → 85% | alien |
+| pirate | 50% → 66% → 70% | ninja |
+| wizard | 35% → 64% → 71% | witch |
+| knight | 68% → 62% → 75% | robot |
+| dragon | 62% → 61% → 67% | monster |
+| frog | 54% → 60% → 82% | monster |
+| robot | 58% → 56% → 81% | knight |
+| alien | 36% → 54% → 72% | slime |
+| zombie | 28% → 44% → 54% | alien |
+| goblin | 19% → 38% → 38% | knight |
+| monster (not on the picker) | 51% → 40% → not drawn | slime |
+| **average of the 15 on the picker** | **54% → 67% → 76%** | |
 
 ## Technical Specifications
 

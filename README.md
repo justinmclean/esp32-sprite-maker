@@ -50,12 +50,15 @@ Then train with `ESP32AI_INIT=runs/start.pt` (see [Train it yourself](#train-it-
   per-layer-embedding layout from [slvDev/esp32-ai](https://github.com/slvDev/esp32-ai),
   run on the ESP32-S3 by the inference code from
   [justinmclean/esp32-ai](https://github.com/justinmclean/esp32-ai), a fork of it.
-- **Trained in two stages** on the [Pixel Art Atlas](https://huggingface.co/datasets/Angais/pixel-art-atlas-1.4m)
+- **Trained in three stages** on the [Pixel Art Atlas](https://huggingface.co/datasets/Angais/pixel-art-atlas-1.4m)
   (1.4 million 16 x 16 sprites, CC0):
   1. all 1.4 million sprites, so it learns what makes pixel art look right: outlines,
      shading, solid shapes;
   2. a short fine-tune on the character sprites, so each character token means its
-     character. Without it, a "skeleton" came out as a skeleton about 3 times in 8.
+     character. Without it, a "skeleton" came out as a skeleton about 3 times in 8;
+  3. 500 steps of quantisation-aware training: each step runs on the weights rounded to
+     4 bits as the device holds them, so the model learns weights that still work after
+     rounding. That lifted the average score below from 67% to 76%.
 - **Cleaned and balanced character sprites:** the atlas's character labels come from
   AI-written captions, and some are wrong (a "goblin" that is a knight in green). A small
   classifier scores each character sprite, out of fold (never on a sprite it trained on),
@@ -71,30 +74,32 @@ Then train with `ESP32AI_INIT=runs/start.pt` (see [Train it yourself](#train-it-
 
 Checked on 1,875 sprites (125 of each character) drawn by `host/draw.c` (the device model and arithmetic), with `training/eval_sprites.py`:
 
-- **Copies of training sprites:** none. Not one of 1,875 sprites is an exact or near copy (13 pixels or fewer different) of a training sprite of the same character; the closest typically differs by about 115 of 256 pixels.
+- **Copies of training sprites:** none. Not one of 1,875 sprites is an exact or near copy (13 pixels or fewer different) of a training sprite of the same character; the closest typically differs by about 105 of 256 pixels.
 - **Does each character look like itself?** Scored by a small classifier trained on all the
   real sprites, unfiltered (87% on held-out real sprites, the ceiling for these scores). It
   is the same kind of classifier as the filter, so the gain over the unfiltered model
-  (shown before the arrow) flatters the filter a little; the sprites look better by eye too.
+  (the first score) flatters the filter a little; the sprites look better by eye too. The
+  scores are: fine-tuned on the unfiltered sprites, on the filtered ones, then after the
+  quantisation-aware training.
 
 | Character | Looks like itself | Most often mistaken for |
 |---|---|---|
-| skeleton | 65% → 92% | knight |
-| slime | 96% → 92% | cat |
-| cat | 82% → 88% | slime |
-| ghost | 57% → 81% | slime |
-| witch | 50% → 73% | wizard |
-| ninja | 51% → 66% | pirate |
-| pirate | 50% → 66% | knight |
-| wizard | 35% → 64% | monster |
-| knight | 68% → 62% | monster |
-| dragon | 62% → 61% | knight |
-| frog | 54% → 60% | slime |
-| robot | 58% → 56% | knight |
-| alien | 36% → 54% | slime |
-| zombie | 28% → 44% | alien |
-| goblin | 19% → 38% | knight |
-| **average** | **54% → 67%** | |
+| skeleton | 65% → 92% → 89% | knight |
+| slime | 96% → 92% → 92% | monster |
+| cat | 82% → 88% → 93% | slime |
+| ghost | 57% → 81% → 88% | slime |
+| witch | 50% → 73% → 77% | wizard |
+| ninja | 51% → 66% → 85% | alien |
+| pirate | 50% → 66% → 70% | ninja |
+| wizard | 35% → 64% → 71% | witch |
+| knight | 68% → 62% → 75% | robot |
+| dragon | 62% → 61% → 67% | monster |
+| frog | 54% → 60% → 82% | monster |
+| robot | 58% → 56% → 81% | knight |
+| alien | 36% → 54% → 72% | slime |
+| zombie | 28% → 44% → 54% | alien |
+| goblin | 19% → 38% → 38% | knight |
+| **average** | **54% → 67% → 76%** | |
 
 Some mix-ups are between characters that look alike (wizard and witch, pirate and ninja).
 Goblins and zombies are still the weakest: expect some misses.
