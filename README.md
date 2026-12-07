@@ -137,7 +137,7 @@ pio run -e m5stack-cores3 -t upload_model
 pio run -e m5stack-cores3 -t upload
 ```
 
-The model goes into flash at 0x790000, 6 MB into the `model` partition in
+The model goes into flash at 0x880000, 0x6F0000 into the `model` partition in
 `partitions.csv`, so it can share that partition with other models. Over serial
 (115200), type a character name (`knight`) to draw one and print its pixels;
 `tools/screenshot.py` saves the screen.

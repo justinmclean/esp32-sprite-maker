@@ -6,11 +6,12 @@
 // fork of slvDev/esp32-ai (MIT). The UI is based on
 // Recipe Maker.
 //
-// The model sits 6 MB into the "model" partition, after the recipe model, so both
-// stay on the device and switching apps only needs the app flashed.
+// The model sits 0x6F0000 into the "model" partition, after the recipe, bard and cocktail
+// models, so they all stay on the device and switching apps only needs the app flashed.
 
 #include <M5Unified.h>
 #include "esp_partition.h"
+#include "model_dir.h"
 #include "esp_heap_caps.h"
 #include "esp_timer.h"
 #include "esp_random.h"
@@ -22,7 +23,7 @@
 
 // ---- tunables --------------------------------------------------------------
 static const float TEMPERATURE = 0.8f;      // 1.0 gives speckled, broken shapes
-static const size_t MODEL_OFFSET = 0x600000; // within the partition (0x790000 in flash)
+static const size_t MODEL_OFFSET = 0x6F0000; // within the "model" partition (packed layout)
 static const int SCALE = 12;                 // 16 x 12 = 192 px sprite
 static const uint16_t BG = 0x2945;           // dark slate behind transparent pixels
 // Internal RAM left for the app after the fastest weights move there from PSRAM.
@@ -79,10 +80,11 @@ static void load_model() {
   const esp_partition_t *part = esp_partition_find_first(
       ESP_PARTITION_TYPE_DATA, (esp_partition_subtype_t)0x40, "model");
   if (!part) fatal("model partition not found");
-  if (part->size <= MODEL_OFFSET) fatal("model partition too small");
+  size_t off = model_dir_find(part, "sprite", MODEL_OFFSET);   // the lookup table, else MODEL_OFFSET
+  if (part->size <= off) fatal("model partition too small");
   const void *base;
   esp_partition_mmap_handle_t h;
-  if (esp_partition_mmap(part, MODEL_OFFSET, part->size - MODEL_OFFSET,
+  if (esp_partition_mmap(part, off, part->size - off,
                          ESP_PARTITION_MMAP_DATA, &base, &h) != ESP_OK)
     fatal("mmap failed");
   if (llm_load((const uint8_t *)base, &model))

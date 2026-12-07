@@ -96,7 +96,7 @@ pio run -e m5stack-cores3 -t upload
 
 ## Files
 
-- `model.bin`: the device model, 4-bit weights (0.38 MB). Flashed at 0x790000.
+- `model.bin`: the device model, 4-bit weights (0.38 MB). Flashed at 0x880000.
 - `tokenizer.json`: the token layout: the 32-colour palette (plus transparent), the 16
   character tokens and the end-of-sprite token.
 - `sprite-maker.safetensors`: full-precision weights (2.9 MB), for fine-tuning. The
