@@ -11,7 +11,7 @@
 
 #include <M5Unified.h>
 #include "esp_partition.h"
-#include "model_dir.h"
+#include "model_card.h"   // and model_dir.h
 #include "esp_heap_caps.h"
 #include "esp_timer.h"
 #include "esp_random.h"
@@ -76,20 +76,12 @@ static void alloc_scratch() {
                     sram_or_die(llm_kv_hot_bytes(&model), "kv temporaries"));
 }
 
+static bool isSprite(const uint8_t *b) { return !llm_load(b, &model) && model.out_vocab == SPRITE_VOCAB; }
+
 static void load_model() {
-  const esp_partition_t *part = esp_partition_find_first(
-      ESP_PARTITION_TYPE_DATA, (esp_partition_subtype_t)0x40, "model");
-  if (!part) fatal("model partition not found");
-  size_t off = model_dir_find(part, "sprite", MODEL_OFFSET);   // the lookup table, else MODEL_OFFSET
-  if (part->size <= off) fatal("model partition too small");
-  const void *base;
-  esp_partition_mmap_handle_t h;
-  if (esp_partition_mmap(part, off, part->size - off,
-                         ESP_PARTITION_MMAP_DATA, &base, &h) != ESP_OK)
-    fatal("mmap failed");
-  if (llm_load((const uint8_t *)base, &model))
-    fatal("no sprite model: pio run -t upload_model");
-  if (model.out_vocab != SPRITE_VOCAB) fatal("not the sprite model: pio run -t upload_model");
+  // From flash if it is there, else from the card (model_card.h).
+  if (!model_flash("sprite", MODEL_OFFSET, isSprite) && !model_card("sprite", isSprite))
+    fatal("no sprite model in flash (pio run -t upload_model) or on the card (/models/sprite/model.bin)");
   alloc_scratch();
   // The S3's vector instructions on both cores, with as many weights in internal RAM as
   // leaves SRAM_RESERVE. If this fails, the portable code still runs, more slowly.
